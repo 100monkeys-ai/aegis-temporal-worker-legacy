@@ -248,6 +248,7 @@ const REPOSITORY_ACTIONS: Readonly<Record<string, RepositoryAction>> = {
   archive_render: "archive_render",
   archive_push: "archive_push",
   archive_deploy_wait: "archive_deploy_wait",
+  lane_approve: "lane_approve",
 };
 
 /**
@@ -354,6 +355,7 @@ const ACTIONS = [
   "archive_render",
   "archive_push",
   "archive_deploy_wait",
+  "lane_approve",
   IMAGE_ACTION,
   "host_state_plan",
   "host_state_apply",
@@ -413,15 +415,17 @@ async function runRepositoryStep(
     // change message, tree_land's intent for the lane's landing (each the
     // state's args.message), tree_cut's and archive_render's cut name, and
     // archive_deploy_wait's bare cut name or JSON object of its arguments
-    // (each the state's args.cut, else its args.message); archive_push,
-    // drift_report and the diffs take none.
+    // (each the state's args.cut, else its args.message), and
+    // lane_approve's JSON verdict; archive_push, drift_report and the diffs
+    // take none.
     message:
       action === "commit" ||
       action === "tree_write" ||
       action === "tree_land" ||
       action === "tree_cut" ||
       action === "archive_render" ||
-      action === "archive_deploy_wait"
+      action === "archive_deploy_wait" ||
+      action === "lane_approve"
         ? message
         : undefined,
     tenant_id: (blackboard.tenant_id as string | undefined) || undefined,
@@ -1365,14 +1369,21 @@ async function executeState(
       // and archive_render, and archive_deploy_wait's cut name or JSON object,
       // read from args.cut and else args.message; the other actions read
       // args.message.
+      // lane_approve's verdict and note ride it as one JSON object the
+      // orchestrator parses, the note only when given.
       const repositoryAction = REPOSITORY_ACTIONS[state.action];
       return await runRepositoryStep(
         repositoryAction,
-        repositoryAction === "tree_cut" ||
-          repositoryAction === "archive_render" ||
-          repositoryAction === "archive_deploy_wait"
-          ? (args.cut ?? args.message)
-          : args.message,
+        repositoryAction === "lane_approve"
+          ? JSON.stringify({
+              verdict: args.verdict,
+              ...(args.note === undefined ? {} : { note: args.note }),
+            })
+          : repositoryAction === "tree_cut" ||
+              repositoryAction === "archive_render" ||
+              repositoryAction === "archive_deploy_wait"
+            ? (args.cut ?? args.message)
+            : args.message,
         executionId,
         blackboard,
       );

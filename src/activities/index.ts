@@ -725,15 +725,17 @@ export async function runRepositoryActionActivity(params: {
   };
   // The request's one argument field: the commit message, tree_write's change
   // message, tree_land's intent, tree_cut's and archive_render's cut name,
-  // and archive_deploy_wait's message unchanged, never parsed here (AEGIS
-  // ADR-149); archive_push, drift_report and the diffs send none.
+  // archive_deploy_wait's message unchanged, never parsed here (AEGIS
+  // ADR-149), and lane_approve's JSON verdict; archive_push, drift_report
+  // and the diffs send none.
   if (
     (params.action === "commit" ||
       params.action === "tree_write" ||
       params.action === "tree_land" ||
       params.action === "tree_cut" ||
       params.action === "archive_render" ||
-      params.action === "archive_deploy_wait") &&
+      params.action === "archive_deploy_wait" ||
+      params.action === "lane_approve") &&
     params.message !== undefined
   ) {
     request.message = params.message;
