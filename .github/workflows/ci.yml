@@ -33,6 +33,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # No image is built on a base pulled from Docker Hub
+      # (scripts/ci/base-images.sh, the same guard aegis-orchestrator runs).
+      - name: Base images off docker.io
+        run: scripts/ci/base-images.sh
+
   test:
     name: Test
     runs-on: ubuntu-latest
