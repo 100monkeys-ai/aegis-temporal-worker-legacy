@@ -4052,6 +4052,7 @@ describe("an Action state runs the workflow's own operation", () => {
         workflow_execution_id: "exec-123",
         action,
         message,
+        state_name: "STEP",
         tenant_id: "tenant-a",
       });
       expect(result.status).toBe("completed");
@@ -4150,6 +4151,7 @@ describe("an Action state runs the workflow's own operation", () => {
       workflow_execution_id: "exec-123",
       action: "tree_cut",
       message: "release-2026-10-17",
+      state_name: "CUT",
       tenant_id: "tenant-a",
     });
     expect(result.status).toBe("completed");
@@ -4236,6 +4238,7 @@ describe("an Action state runs the workflow's own operation", () => {
       workflow_execution_id: "exec-123",
       action: "drift_report",
       message: undefined,
+      state_name: "DRIFT",
       tenant_id: "tenant-a",
     });
     expect(result.status).toBe("completed");
@@ -4388,6 +4391,7 @@ describe("an Action state runs the workflow's own operation", () => {
         url: "https://releases.example/aegis-v9",
         sha256: "ab".repeat(32),
       },
+      state_name: "RELEASE",
       tenant_id: "tenant-a",
     });
     expect(activityMocks.runRepositoryActionActivity).not.toHaveBeenCalled();
@@ -4492,6 +4496,7 @@ describe("an Action state runs the workflow's own operation", () => {
           name: "temporal-worker-pod",
           vars: '{"image_tag": "sha-535a555"}',
         },
+        state_name: "APPLY",
         tenant_id: "tenant-a",
       });
     }
