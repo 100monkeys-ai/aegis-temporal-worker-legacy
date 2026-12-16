@@ -4015,6 +4015,21 @@ describe("an Action state runs the workflow's own operation", () => {
       },
       '{"cut": "forge-pilot", "timeout_seconds": 2400, "no_run_grace_seconds": 600}',
     ],
+    // carbon-tree-check's verdict on the run's lane: its args ride the
+    // message as one JSON object the orchestrator parses, the note only
+    // when given.
+    [
+      "lane_approve",
+      "lane_approve",
+      { verdict: "success" },
+      '{"verdict":"success"}',
+    ],
+    [
+      "lane_approve",
+      "lane_approve",
+      { verdict: "failure", note: "{{input.task}} failed" },
+      '{"verdict":"failure","note":"name the judge failed"}',
+    ],
   ])(
     "'%s' calls the repository action '%s' for the run, and never a system command",
     async (name, action, args, message) => {
@@ -4559,7 +4574,7 @@ describe("an Action state runs the workflow's own operation", () => {
     expect(result.status).toBe("failed");
     expect(result.final_state).toBe("STEP");
     expect(result.error).toBe(
-      "unknown action 'repository_push'; the actions are update_blackboard, repository_diff, repository_commit, repository_land, tree_diff, tree_write, drift_report, tree_land, tree_cut, archive_render, archive_push, archive_deploy_wait, image_generate, host_state_plan, host_state_apply, edge_fleet_invoke, edge_daemon_release, http_check, tool_call, provider_state_plan, provider_state_apply",
+      "unknown action 'repository_push'; the actions are update_blackboard, repository_diff, repository_commit, repository_land, tree_diff, tree_write, drift_report, tree_land, tree_cut, archive_render, archive_push, archive_deploy_wait, lane_approve, image_generate, host_state_plan, host_state_apply, edge_fleet_invoke, edge_daemon_release, http_check, tool_call, provider_state_plan, provider_state_apply",
     );
     expect(activityMocks.executeSystemCommandActivity).not.toHaveBeenCalled();
     expect(activityMocks.runRepositoryActionActivity).not.toHaveBeenCalled();

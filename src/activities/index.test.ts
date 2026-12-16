@@ -1179,6 +1179,7 @@ describe("runRepositoryActionActivity", () => {
       "archive_deploy_wait",
       '{"cut": "forge-pilot", "timeout_seconds": 2400, "no_run_grace_seconds": 600}',
     ],
+    ["lane_approve", '{"verdict":"failure","note":"npm test failed"}'],
   ] as const)(
     "sends the message with '%s', in the run's tenant",
     async (action, message) => {
