@@ -4068,6 +4068,57 @@ describe("an Action state runs the workflow's own operation", () => {
     },
   );
 
+  // AEGIS ADR-164, Update of 2026-12-16, item 3: the orchestrator's gate
+  // decides a step's call from its state in the run's registered manifest,
+  // so each step names its state.
+  it("a repository step and a host step name the state they are", async () => {
+    activityMocks.runRepositoryActionActivity.mockResolvedValue({
+      commit_sha: "abc1234",
+      branch: "aegis/run-exec-123",
+      ref: "main",
+      diff: undefined,
+    });
+    terminalActivityMocks.runHostActionActivity.mockResolvedValue({
+      result_json: "{}",
+      ok: true,
+    });
+    activityMocks.fetchWorkflowDefinition.mockResolvedValue(
+      baseDefinition(
+        {
+          SHIP: {
+            kind: "Action",
+            action: "tree_cut",
+            args: { cut: "release-1" },
+            transitions: [{ condition: "on_success", target: "APPLY" }],
+          },
+          APPLY: {
+            kind: "Action",
+            action: "host_state_apply",
+            args: { name: "web" },
+            transitions: [],
+          },
+        },
+        "SHIP",
+      ),
+    );
+
+    await aegis_workflow({
+      workflow_id: "wf-1",
+      input: {},
+      tenant_id: "tenant-a",
+    });
+
+    expect(activityMocks.runRepositoryActionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "tree_cut", state_name: "SHIP" }),
+    );
+    expect(terminalActivityMocks.runHostActionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "host_state_apply",
+        state_name: "APPLY",
+      }),
+    );
+  });
+
   it("a CUT state's args.cut reaches RunRepositoryAction as the message, and the cut and its snapshot are the output", async () => {
     activityMocks.runRepositoryActionActivity.mockResolvedValue({
       commit_sha: "snap-0001",
@@ -4382,7 +4433,10 @@ describe("an Action state runs the workflow's own operation", () => {
   }
 
   const applied = {
-    result_json: JSON.stringify({ name: "temporal-worker-pod", failed_hosts: 0 }),
+    result_json: JSON.stringify({
+      name: "temporal-worker-pod",
+      failed_hosts: 0,
+    }),
     ok: true,
   };
 
@@ -4496,13 +4550,11 @@ describe("an Action state runs the workflow's own operation", () => {
     expect(terminalActivityMocks.runHostActionActivity).toHaveBeenCalledTimes(
       1,
     );
-    expect(activityMocks.awaitHostActionApprovalActivity).toHaveBeenCalledWith(
-      {
-        workflow_execution_id: "exec-123",
-        approval_id: "6392b8fc-e7e8-43e8-acb7-f11f60659cf0",
-        tenant_id: "tenant-a",
-      },
-    );
+    expect(activityMocks.awaitHostActionApprovalActivity).toHaveBeenCalledWith({
+      workflow_execution_id: "exec-123",
+      approval_id: "6392b8fc-e7e8-43e8-acb7-f11f60659cf0",
+      tenant_id: "tenant-a",
+    });
     // The wait has its own limit, beyond the gate's 72 hours, and heartbeats,
     // so a replaced worker's wait resumes on another worker.
     expect(proxyActivities).toHaveBeenCalledWith({
