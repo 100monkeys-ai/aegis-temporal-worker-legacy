@@ -122,6 +122,30 @@ describe("aegis_workflow container orchestration behavior", () => {
     });
   });
 
+  // security-audits/019: a workflow runs no shell command in the
+  // orchestrator. A definition registered before the kind was refused fails
+  // the state, naming ContainerRun, and sends nothing to the orchestrator.
+  it("fails a System state without running it", async () => {
+    activityMocks.fetchWorkflowDefinition.mockResolvedValue(
+      baseDefinition(
+        {
+          RUN: {
+            kind: "System",
+            command: "env",
+            transitions: [],
+          },
+        },
+        "RUN",
+      ),
+    );
+
+    const result = await aegis_workflow({ workflow_id: "wf-1", input: {} });
+
+    expect(result.status).toBe("failed");
+    expect(result.error).toContain("kind: ContainerRun");
+    expect(activityMocks.executeSystemCommandActivity).not.toHaveBeenCalled();
+  });
+
   it("stores ContainerRun output shape with nested output object for blackboard templates", async () => {
     activityMocks.fetchWorkflowDefinition.mockResolvedValue(
       baseDefinition({
