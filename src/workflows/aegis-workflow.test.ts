@@ -4496,7 +4496,10 @@ describe("an Action state runs the workflow's own operation", () => {
   }
 
   const applied = {
-    result_json: JSON.stringify({ name: "temporal-worker-pod", failed_hosts: 0 }),
+    result_json: JSON.stringify({
+      name: "temporal-worker-pod",
+      failed_hosts: 0,
+    }),
     ok: true,
   };
 
@@ -4610,13 +4613,11 @@ describe("an Action state runs the workflow's own operation", () => {
     expect(terminalActivityMocks.runHostActionActivity).toHaveBeenCalledTimes(
       1,
     );
-    expect(activityMocks.awaitHostActionApprovalActivity).toHaveBeenCalledWith(
-      {
-        workflow_execution_id: "exec-123",
-        approval_id: "6392b8fc-e7e8-43e8-acb7-f11f60659cf0",
-        tenant_id: "tenant-a",
-      },
-    );
+    expect(activityMocks.awaitHostActionApprovalActivity).toHaveBeenCalledWith({
+      workflow_execution_id: "exec-123",
+      approval_id: "6392b8fc-e7e8-43e8-acb7-f11f60659cf0",
+      tenant_id: "tenant-a",
+    });
     // The wait has its own limit, beyond the gate's 72 hours, and heartbeats,
     // so a replaced worker's wait resumes on another worker.
     expect(proxyActivities).toHaveBeenCalledWith({
