@@ -1273,6 +1273,7 @@ async function executeState(
         try {
           const handlerResult = await executeOutputHandlerActivity({
             executionId: agentExecutionId,
+            workflowExecutionId: executionId,
             tenantId: (blackboard.tenant_id as string) ?? "",
             finalOutput:
               typeof lastOutput === "string"
@@ -1496,6 +1497,7 @@ async function executeState(
         },
         securityContextName,
         tenantId: blackboard.tenant_id as string | undefined,
+        workflowExecutionId: executionId,
       });
 
       if (state.output_handler) {
@@ -1504,6 +1506,7 @@ async function executeState(
         try {
           const handlerResult = await executeOutputHandlerActivity({
             executionId: "",
+            workflowExecutionId: executionId,
             tenantId: (blackboard.tenant_id as string) ?? "",
             finalOutput:
               typeof parallelResult === "string"
@@ -1645,6 +1648,7 @@ async function executeState(
         try {
           const handlerResult = await executeOutputHandlerActivity({
             executionId: "",
+            workflowExecutionId: executionId,
             tenantId: (blackboard.tenant_id as string) ?? "",
             finalOutput: JSON.stringify(crStateResult),
             handlerConfigJson: JSON.stringify(state.output_handler),
