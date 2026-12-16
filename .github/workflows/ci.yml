@@ -113,8 +113,12 @@ jobs:
       - name: Image size
         run: docker image inspect aegis-temporal-worker:ci --format 'aegis-temporal-worker:ci {{.Size}} bytes'
 
+      # A comparison only: a base branch that cannot be built (its base
+      # image pulled from docker.io during an outage, say) is reported here
+      # and fails nothing.
       - name: Image size of the base branch, for comparison
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
