@@ -128,3 +128,16 @@ jobs:
           docker build -t aegis-temporal-worker:base "${RUNNER_TEMP}/base"
           echo "base image Node $(docker run --rm aegis-temporal-worker:base node -p process.versions.node)"
           docker image inspect aegis-temporal-worker:base --format 'aegis-temporal-worker:base {{.Size}} bytes'
+
+  # These tests require every third-party image to come from
+  # ghcr.io/100monkeys-ai/mirror, pinned by digest. The guard they call
+  # still allows public.ecr.aws, so this job is red until that guard is replaced.
+  images:
+    name: Base image guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+      - name: Guard tests
+        run: bash scripts/ci/tests/run.sh
