@@ -33,9 +33,10 @@ jobs:
       - name: Build
         run: npm run build
 
-      # No image is built on a base pulled from Docker Hub
-      # (scripts/ci/base-images.sh, the same guard aegis-orchestrator runs).
-      - name: Base images off docker.io
+      # Every image is pulled from our registry, ghcr.io/100monkeys-ai, the
+      # mirror for a third-party one (scripts/ci/base-images.sh, the same
+      # guard aegis-orchestrator runs).
+      - name: Images from our registry
         run: scripts/ci/base-images.sh
 
   test:
