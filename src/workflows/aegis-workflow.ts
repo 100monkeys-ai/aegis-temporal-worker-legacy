@@ -411,6 +411,7 @@ async function runRepositoryStep(
   message: string | undefined,
   executionId: string,
   blackboard: Blackboard,
+  stateName: string,
 ): Promise<any> {
   const runAction =
     action === "archive_deploy_wait"
@@ -434,6 +435,9 @@ async function runRepositoryStep(
       action === "archive_deploy_wait"
         ? message
         : undefined,
+    // The state this step is: the orchestrator's gate checks it against the
+    // run's manifest (AEGIS ADR-164, Update of 2026-12-16, item 3).
+    state_name: stateName,
     tenant_id: (blackboard.tenant_id as string | undefined) || undefined,
   });
   const output = {
@@ -541,12 +545,16 @@ async function runHostActionStep(
   args: Record<string, string>,
   executionId: string,
   blackboard: Blackboard,
+  stateName: string,
 ): Promise<any> {
   const tenantId = (blackboard.tenant_id as string | undefined) || undefined;
   const scope = {
     workflow_execution_id: executionId,
     ...(tenantId ? { tenant_id: tenantId } : {}),
   };
+  // The state this step is: the orchestrator's gate checks it against the
+  // run's manifest (AEGIS ADR-164, Update of 2026-12-16, item 3).
+  const step = { ...scope, action, args, state_name: stateName };
   const failed = (error: string, result?: unknown) => ({
     status: "failed",
     exit_code: 1,
@@ -555,7 +563,7 @@ async function runHostActionStep(
   });
   let answer: RunHostActionResponse;
   try {
-    answer = await hostActionActivity(action)({ ...scope, action, args });
+    answer = await hostActionActivity(action)(step);
     for (
       let attempt = 1;
       resultField(hostActionResult(answer.result_json), "placement_refused");
@@ -568,7 +576,7 @@ async function runHostActionStep(
         );
       }
       await sleep(HOST_ACTION_PLACEMENT_BACKOFF_MS * attempt);
-      answer = await hostActionActivity(action)({ ...scope, action, args });
+      answer = await hostActionActivity(action)(step);
     }
     const pending = resultField(
       hostActionResult(answer.result_json),
@@ -1343,6 +1351,7 @@ async function executeState(
           args,
           executionId,
           blackboard,
+          stateName,
         );
       }
       // The message the request carries: a cut's name rides it for tree_cut
@@ -1359,6 +1368,7 @@ async function executeState(
           : args.message,
         executionId,
         blackboard,
+        stateName,
       );
     }
 

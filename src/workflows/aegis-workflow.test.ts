@@ -4066,6 +4066,7 @@ describe("an Action state runs the workflow's own operation", () => {
         workflow_execution_id: "exec-123",
         action,
         message,
+        state_name: "STEP",
         tenant_id: "tenant-a",
       });
       expect(result.status).toBe("completed");
@@ -4081,6 +4082,57 @@ describe("an Action state runs the workflow's own operation", () => {
       });
     },
   );
+
+  // AEGIS ADR-164, Update of 2026-12-16, item 3: the orchestrator's gate
+  // decides a step's call from its state in the run's registered manifest,
+  // so each step names its state.
+  it("a repository step and a host step name the state they are", async () => {
+    activityMocks.runRepositoryActionActivity.mockResolvedValue({
+      commit_sha: "abc1234",
+      branch: "aegis/run-exec-123",
+      ref: "main",
+      diff: undefined,
+    });
+    terminalActivityMocks.runHostActionActivity.mockResolvedValue({
+      result_json: "{}",
+      ok: true,
+    });
+    activityMocks.fetchWorkflowDefinition.mockResolvedValue(
+      baseDefinition(
+        {
+          SHIP: {
+            kind: "Action",
+            action: "tree_cut",
+            args: { cut: "release-1" },
+            transitions: [{ condition: "on_success", target: "APPLY" }],
+          },
+          APPLY: {
+            kind: "Action",
+            action: "host_state_apply",
+            args: { name: "web" },
+            transitions: [],
+          },
+        },
+        "SHIP",
+      ),
+    );
+
+    await aegis_workflow({
+      workflow_id: "wf-1",
+      input: {},
+      tenant_id: "tenant-a",
+    });
+
+    expect(activityMocks.runRepositoryActionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "tree_cut", state_name: "SHIP" }),
+    );
+    expect(terminalActivityMocks.runHostActionActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "host_state_apply",
+        state_name: "APPLY",
+      }),
+    );
+  });
 
   it("a CUT state's args.cut reaches RunRepositoryAction as the message, and the cut and its snapshot are the output", async () => {
     activityMocks.runRepositoryActionActivity.mockResolvedValue({
@@ -4113,6 +4165,7 @@ describe("an Action state runs the workflow's own operation", () => {
       workflow_execution_id: "exec-123",
       action: "tree_cut",
       message: "release-2026-10-17",
+      state_name: "CUT",
       tenant_id: "tenant-a",
     });
     expect(result.status).toBe("completed");
@@ -4198,6 +4251,7 @@ describe("an Action state runs the workflow's own operation", () => {
       workflow_execution_id: "exec-123",
       action: "drift_report",
       message: undefined,
+      state_name: "DRIFT",
       tenant_id: "tenant-a",
     });
     expect(result.status).toBe("completed");
@@ -4348,6 +4402,7 @@ describe("an Action state runs the workflow's own operation", () => {
         url: "https://releases.example/aegis-v9",
         sha256: "ab".repeat(32),
       },
+      state_name: "RELEASE",
       tenant_id: "tenant-a",
     });
     expect(activityMocks.runRepositoryActionActivity).not.toHaveBeenCalled();
@@ -4503,6 +4558,7 @@ describe("an Action state runs the workflow's own operation", () => {
           name: "temporal-worker-pod",
           vars: '{"image_tag": "sha-535a555"}',
         },
+        state_name: "APPLY",
         tenant_id: "tenant-a",
       });
     }
