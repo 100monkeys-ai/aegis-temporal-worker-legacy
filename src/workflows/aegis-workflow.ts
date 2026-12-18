@@ -247,6 +247,10 @@ const REPOSITORY_ACTIONS: Readonly<Record<string, RepositoryAction>> = {
   archive_render: "archive_render",
   archive_push: "archive_push",
   archive_deploy_wait: "archive_deploy_wait",
+  // Carbon Forge ADR-0228 D5: an alert raised or resolved in the run's
+  // workspace with its execution token, never gated.
+  alert_raise: "alert_raise",
+  alert_resolve: "alert_resolve",
 };
 
 /**
@@ -366,6 +370,8 @@ const ACTIONS = [
   "archive_render",
   "archive_push",
   "archive_deploy_wait",
+  "alert_raise",
+  "alert_resolve",
   IMAGE_ACTION,
   "host_state_plan",
   "host_state_apply",
@@ -435,7 +441,9 @@ async function runRepositoryStep(
       action === "tree_land" ||
       action === "tree_cut" ||
       action === "archive_render" ||
-      action === "archive_deploy_wait"
+      action === "archive_deploy_wait" ||
+      action === "alert_raise" ||
+      action === "alert_resolve"
         ? message
         : undefined,
     tenant_id: (blackboard.tenant_id as string | undefined) || undefined,
@@ -1354,16 +1362,20 @@ async function executeState(
       }
       // The message the request carries: a cut's name rides it for tree_cut
       // and archive_render, and archive_deploy_wait's cut name or JSON object,
-      // read from args.cut and else args.message; the other actions read
-      // args.message.
+      // read from args.cut and else args.message; an alert's arguments ride
+      // as one JSON object (Carbon Forge ADR-0228 D5); the other actions
+      // read args.message.
       const repositoryAction = REPOSITORY_ACTIONS[state.action];
       return await runRepositoryStep(
         repositoryAction,
-        repositoryAction === "tree_cut" ||
-          repositoryAction === "archive_render" ||
-          repositoryAction === "archive_deploy_wait"
-          ? (args.cut ?? args.message)
-          : args.message,
+        repositoryAction === "alert_raise" ||
+          repositoryAction === "alert_resolve"
+          ? JSON.stringify(args)
+          : repositoryAction === "tree_cut" ||
+              repositoryAction === "archive_render" ||
+              repositoryAction === "archive_deploy_wait"
+            ? (args.cut ?? args.message)
+            : args.message,
         executionId,
         blackboard,
       );
