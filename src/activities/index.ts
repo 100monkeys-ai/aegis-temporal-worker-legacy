@@ -10,7 +10,6 @@ import { getServiceToken } from "../auth/token-manager.js";
 import { bearerHeaders } from "../auth/bearer.js";
 import type {
   ExecuteAgentRequest,
-  ExecuteSystemCommandRequest,
   ValidateRequest,
   StoreTrajectoryPatternRequest,
   TrajectoryStep,
@@ -657,42 +656,6 @@ export async function executeAgentActivity(params: {
 }
 
 /**
- * Execute a system command
- */
-export async function executeSystemCommandActivity(params: {
-  command: string;
-  env?: Record<string, string>;
-  workdir?: string;
-  timeout?: number;
-}): Promise<any> {
-  logger.info({ command: params.command }, "Executing system command activity");
-
-  const request: ExecuteSystemCommandRequest = {
-    command: params.command,
-    env: params.env || {},
-    workdir: params.workdir,
-    timeout_seconds: params.timeout,
-  };
-
-  try {
-    const response = await aegisRuntimeClient.executeSystemCommand(request);
-
-    return {
-      status: response.exit_code === 0 ? "success" : "failed",
-      exit_code: response.exit_code,
-      stdout: response.stdout,
-      stderr: response.stderr,
-    };
-  } catch (error) {
-    logger.error(
-      { error, command: params.command },
-      "System command activity failed",
-    );
-    throw error;
-  }
-}
-
-/**
  * Run one of the workflow interpreter's repository steps (RunRepositoryAction):
  * `diff`, `commit` (with its message) or `land` on the repository the workflow
  * run holds, or `tree_diff`, `tree_write` (with its message) or `tree_land`
@@ -765,8 +728,9 @@ export const HOST_ACTION_APPROVAL_POLL_MS = 15_000;
 /**
  * Run a workflow's host action (AEGIS ADR-157 D4) through RunHostAction:
  * host_state_plan, host_state_apply, edge_fleet_invoke, edge_daemon_release,
- * http_check, tool_call or a provider state, its rendered arguments sent as
- * one JSON object. A refusal is answered, not thrown, and the workflow fails
+ * http_check, tool_call, a provider state, agent_create or workflow_create,
+ * its rendered
+ * arguments sent as one JSON object. A refusal is answered, not thrown, and the workflow fails
  * the state with the orchestrator's sentence. The activity heartbeats while
  * the call is open, so a worker replaced mid-step (its host rolled, ADR-157
  * D6) fails the step within its heartbeat timeout rather than at its limit.
@@ -914,6 +878,8 @@ export async function validateOutputActivity(params: {
   consensus_threshold?: number;
   context_json?: string;
   securityContextName?: string;
+  /** The run's tenant: the judges are looked for among the agents it sees. */
+  tenantId?: string;
 }): Promise<any> {
   logger.info(
     { judge_count: params.judges.length },
@@ -939,7 +905,10 @@ export async function validateOutputActivity(params: {
   };
 
   try {
-    const response = await aegisRuntimeClient.validateWithJudges(request);
+    const response = await aegisRuntimeClient.validateWithJudges(
+      request,
+      params.tenantId,
+    );
 
     return {
       score: response.score,
@@ -1153,6 +1122,9 @@ export async function executeParallelAgentsActivity(params: {
   };
   securityContextName?: string;
   tenantId?: string;
+  /** The workflow execution the panel belongs to: each agent run and judge
+   *  acts as part of it (security audit 015 B and C). */
+  workflowExecutionId: string;
 }): Promise<any> {
   logger.info(
     { agent_count: params.agents.length },
@@ -1179,6 +1151,7 @@ export async function executeParallelAgentsActivity(params: {
           timeout_seconds: agentConfig.timeoutSeconds,
           security_context_name: params.securityContextName,
           tenant_id: params.tenantId,
+          workflow_execution_id: params.workflowExecutionId,
         });
 
         // Extract output
@@ -1213,15 +1186,21 @@ export async function executeParallelAgentsActivity(params: {
       .map((r) => `[${r.agent}]:\n${r.output}`)
       .join("\n\n---\n\n");
 
-    const validationResult = await aegisRuntimeClient.validateWithJudges({
-      output: outputsForValidation,
-      judges: params.judges,
-      consensus: {
-        strategy: params.consensus.strategy,
-        threshold: params.consensus.threshold,
+    const validationResult = await aegisRuntimeClient.validateWithJudges(
+      {
+        output: outputsForValidation,
+        judges: params.judges,
+        consensus: {
+          strategy: params.consensus.strategy,
+          threshold: params.consensus.threshold,
+        },
+        context_json: JSON.stringify({
+          execution_id: params.workflowExecutionId,
+        }),
+        security_context_name: params.securityContextName,
       },
-      security_context_name: params.securityContextName,
-    });
+      params.tenantId,
+    );
 
     return {
       consensus: {
@@ -1483,7 +1462,6 @@ export async function executeParallelContainerRunActivity(params: {
 export const activities = {
   executeAgentActivity,
   agentRunLimitSecondsActivity,
-  executeSystemCommandActivity,
   validateOutputActivity,
   executeParallelAgentsActivity,
   storeTrajectoryPatternActivity,

@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # The merge queue's combined commit: the required checks run on it.
+  merge_group:
 
 jobs:
   lint-and-build:
@@ -30,6 +32,12 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Every image is pulled from our registry, ghcr.io/100monkeys-ai, the
+      # mirror for a third-party one (scripts/ci/base-images.sh, the same
+      # guard aegis-orchestrator runs).
+      - name: Images from our registry
+        run: scripts/ci/base-images.sh
 
   test:
     name: Test
@@ -60,7 +68,7 @@ jobs:
       postgres:
         # The major version production runs; pinned by the digest of the
         # multi-platform index, read from Docker Hub on 2026-09-28.
-        image: postgres:15-alpine@sha256:f7d23353e1b15400d22ebe31189f4d314b87a4c129cc400c8c2d8d4ca127bf81
+        image: ghcr.io/100monkeys-ai/mirror/public.ecr.aws/docker/library/postgres:15-alpine@sha256:f7d23353e1b15400d22ebe31189f4d314b87a4c129cc400c8c2d8d4ca127bf81
         env:
           POSTGRES_USER: worker
           POSTGRES_DB: worker
@@ -106,8 +114,12 @@ jobs:
       - name: Image size
         run: docker image inspect aegis-temporal-worker:ci --format 'aegis-temporal-worker:ci {{.Size}} bytes'
 
+      # A comparison only: a base branch that cannot be built (its base
+      # image pulled from docker.io during an outage, say) is reported here
+      # and fails nothing.
       - name: Image size of the base branch, for comparison
         if: github.event_name == 'pull_request'
+        continue-on-error: true
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |

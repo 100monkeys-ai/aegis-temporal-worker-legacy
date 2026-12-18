@@ -226,11 +226,6 @@ export interface WorkflowState {
   /** Optional judge agent ID for pre-execution semantic tool validation (ADR-049 Pillar 1) */
   pre_execution_validator?: string;
 
-  // System-specific fields
-  command?: string;
-  env?: Record<string, string>;
-  workdir?: string;
-
   // Action-specific fields: the workflow's own operation, named literally,
   // and its arguments, each a template rendered when the state runs.
   action?: string;
@@ -405,16 +400,6 @@ export interface AgentExecutionResult {
 }
 
 /**
- * System command execution result
- */
-export interface SystemCommandResult {
-  exit_code: number;
-  stdout: string;
-  stderr: string;
-  duration_ms: number;
-}
-
-/**
  * Validation result (gradient scoring)
  */
 export interface ValidationResult {
@@ -558,16 +543,6 @@ export interface ExecutionEvent {
 }
 
 /**
- * Request to execute a system command
- */
-export interface ExecuteSystemCommandRequest {
-  command: string;
-  env?: Record<string, string>;
-  workdir?: string;
-  timeout_seconds?: number;
-}
-
-/**
  * One of the workflow interpreter's own repository steps, run through
  * RunRepositoryAction: `diff`, `commit` and `land` on the repository the
  * workflow run holds; `tree_diff`, `tree_write` and `tree_land` on the
@@ -634,15 +609,16 @@ export interface RunRepositoryActionResponse {
 
 /**
  * gRPC request for RunHostAction (AEGIS ADR-157 D4): a workflow's
- * host_state_plan, host_state_apply, edge_fleet_invoke, edge_daemon_release or
- * http_check step,
- * its rendered arguments as one JSON object.
+ * host_state_plan, host_state_apply, edge_fleet_invoke, edge_daemon_release,
+ * http_check, tool_call, provider_state_plan, provider_state_apply,
+ * agent_create or workflow_create step, its rendered arguments as one JSON object.
  */
 export interface RunHostActionRequest {
   /** The workflow execution the step belongs to. */
   workflow_execution_id: string;
   /** A host action: host_state_plan, host_state_apply, edge_fleet_invoke,
-   * edge_daemon_release or http_check. */
+   * edge_daemon_release, http_check, tool_call, provider_state_plan,
+   * provider_state_apply, agent_create or workflow_create. */
   action: string;
   /** The state's rendered arguments, as a JSON object. */
   args_json: string;
@@ -732,16 +708,6 @@ export interface BlackboardRepository {
   started_from: string | null;
   /** The tracked test files, `{{repository.tests}}`; null when not listed. */
   tests: string[] | null;
-}
-
-/**
- * Response from system command execution
- */
-export interface ExecuteSystemCommandResponse {
-  exit_code: number;
-  stdout: string;
-  stderr: string;
-  duration_ms: number;
 }
 
 /**
@@ -911,6 +877,9 @@ export interface InvokeOutputHandlerRequest {
   handler_config_json: string;
   /** Natural-language intent context from the workflow. */
   intent?: string;
+  /** The workflow execution the handler belongs to, for a state with no
+   *  agent execution of its own (proto field 6). */
+  workflow_execution_id?: string;
 }
 
 /**

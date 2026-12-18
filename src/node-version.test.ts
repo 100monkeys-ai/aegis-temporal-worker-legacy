@@ -5,8 +5,9 @@
  * shipped on. Every other place that names a Node version must agree with
  * it, or this test fails:
  *
- * - both stages of the Dockerfile (the same image, `node:<major>-slim`,
- *   pinned by digest; slim because the Temporal SDK's native core bridge
+ * - both stages of the Dockerfile (the same image,
+ *   `ghcr.io/100monkeys-ai/mirror/public.ecr.aws/docker/library/node:<major>-slim`,
+ *   our mirror (100monkeys-ai/image-mirror), pinned by digest; slim because the Temporal SDK's native core bridge
  *   needs glibc);
  * - every `actions/setup-node` step in every workflow, which must read
  *   `.nvmrc` and not name a version of its own;
@@ -35,14 +36,18 @@ describe("the Node line", () => {
     expect(nvmrc).toMatch(/^\d+\n$/);
   });
 
-  it("both Dockerfile stages use node:<major>-slim, pinned by the same digest", () => {
+  it("both Dockerfile stages use the mirror's node:<major>-slim, pinned by the same digest", () => {
     const images = read("Dockerfile")
       .split(/\r?\n/)
       .filter((l) => /^FROM\s/i.test(l))
       .map((l) => l.split(/\s+/)[1]);
     expect(images).toHaveLength(2);
     for (const image of images) {
-      expect(image).toMatch(new RegExp(`^node:${major}-slim@sha256:[0-9a-f]{64}$`));
+      expect(image).toMatch(
+        new RegExp(
+          `^ghcr\\.io/100monkeys-ai/mirror/public\\.ecr\\.aws/docker/library/node:${major}-slim@sha256:[0-9a-f]{64}$`,
+        ),
+      );
     }
     expect(new Set(images).size).toBe(1);
   });
